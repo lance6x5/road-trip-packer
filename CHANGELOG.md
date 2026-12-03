@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-02
+
+### Security
+- Upgraded development build/test tooling to close all open Dependabot alerts (nothing here ships in the app): vite ^5.4.11 -> ^7.3.8 (esbuild 0.28), vitest ^2.1.8 -> ^5.1.2 (also updates @vitest/mocker and drops tinypool), vite-plugin-pwa ^0.21.1 -> ^1.3.0. Runtime dependency lz-string unchanged.
+- Fixed: vitest GHSA-5xrq-8626-4rwp and tinypool GHSA-5gmw-xhrv-c9v3 / GHSA-85c8-ppgw-ccpr (critical); vite GHSA-587h-7wmj-h5pm (high), GHSA-rq7h-c2jc-7f22, GHSA-r825-w8mm-5pxw, GHSA-698v-4r3x-3vcv, GHSA-v6wh-96g9-6wx3, GHSA-fx2h-pf6j-xcff, GHSA-4w7w-66w2-5vf9, GHSA-9jrq-w75r-8gcw; vitest / @vitest/mocker GHSA-82fw-gwwq-j7x9 and GHSA-qxg6-89mg-rqv8; esbuild GHSA-67mh-4wv8-2f99; minimatch GHSA-g3hv-75wg-m249.
+- Added an npm `overrides` entry pinning the transitive `glob` (via vite-plugin-pwa -> workbox-build) to ^14.0.7, which pulls minimatch 11.0.10 (patched for GHSA-g3hv-75wg-m249) and also fixes glob GHSA-3g3m-2fjr-6pw4. A blanket minimatch override was not used because glob 11 cannot match files with minimatch 11 (the service worker precache came out empty). `npm audit` now reports 0 vulnerabilities.
+
 ## [1.4.0] - 2026-11-27
 
 ### Added
@@ -73,7 +80,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Nothing yet (first release).
 
-[Unreleased]: https://github.com/lance6x5/road-trip-packer/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/lance6x5/road-trip-packer/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/lance6x5/road-trip-packer/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/lance6x5/road-trip-packer/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/lance6x5/road-trip-packer/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/lance6x5/road-trip-packer/compare/v1.2.0...v1.3.0
