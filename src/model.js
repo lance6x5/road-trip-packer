@@ -4,6 +4,7 @@
  * Trip shape:
  * {
  *   id, name, days, autoScale, hidePacked, templates: [templateId],
+ *   departDate?: 'YYYY-MM-DD' (optional leaving date, local calendar day),
  *   sections: [{ id, kind: 'family'|'traveler', name, type?, items: [Item] }],
  *   createdAt, updatedAt
  * }
@@ -250,10 +251,64 @@ export function normalizeTrip(raw) {
     days: clampDays(raw.days),
     autoScale: raw.autoScale !== false,
     hidePacked: Boolean(raw.hidePacked),
+    ...(cleanDate(raw.departDate) ? { departDate: cleanDate(raw.departDate) } : {}),
     templates: (Array.isArray(raw.templates) ? raw.templates : []).filter((id) => templateById(id)),
     sections,
     createdAt: Number(raw.createdAt) || Date.now(),
     updatedAt: Number(raw.updatedAt) || Date.now()
+  };
+}
+
+/** A valid 'YYYY-MM-DD' calendar date, or '' for anything else. */
+export function cleanDate(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? ''));
+  if (!m) return '';
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]) ? m[0] : '';
+}
+
+/** Set or clear the leaving date. */
+export function setDepartDate(trip, value) {
+  const date = cleanDate(value);
+  const next = { ...trip };
+  if (date) next.departDate = date;
+  else delete next.departDate;
+  return touch(next);
+}
+
+/** Whole calendar days from `today` until the leaving date (negative once it has passed), or null. */
+export function daysUntil(departDate, today = new Date()) {
+  const date = cleanDate(departDate);
+  if (!date) return null;
+  const [y, m, d] = date.split('-').map(Number);
+  const start = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((Date.UTC(y, m - 1, d) - start) / 86400000);
+}
+
+/** Short countdown text for a leaving date: "Leaves in 3 days", "Leaves tomorrow", ... or '' when unset. */
+export function departLabel(departDate, today = new Date()) {
+  const n = daysUntil(departDate, today);
+  if (n === null) return '';
+  if (n > 1) return `Leaves in ${n} days`;
+  if (n === 1) return 'Leaves tomorrow';
+  if (n === 0) return 'Leaves today';
+  return 'On the road';
+}
+
+/**
+ * Start a new trip from an existing one: same travelers, items and quantities,
+ * everything unpacked, fresh ids, no leaving date.
+ */
+export function copyTrip(trip, name) {
+  const now = Date.now();
+  const { departDate, ...rest } = trip;
+  return {
+    ...rest,
+    id: uid(),
+    name: String(name ?? '').trim() || `${trip.name} (copy)`,
+    sections: trip.sections.map((s) => ({ ...s, id: uid(), items: s.items.map((it) => ({ ...it, id: uid(), checked: false })) })),
+    createdAt: now,
+    updatedAt: now
   };
 }
 

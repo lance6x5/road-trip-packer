@@ -132,3 +132,55 @@ describe('import / share', () => {
     expect(() => M.parseImport('{"foo":1}')).toThrow();
   });
 });
+
+describe('leaving date', () => {
+  const today = new Date(2026, 11, 11); // 11 Dec 2026, local time
+
+  it('accepts only real calendar dates', () => {
+    expect(M.cleanDate('2026-12-14')).toBe('2026-12-14');
+    expect(M.cleanDate('2026-02-30')).toBe('');
+    expect(M.cleanDate('14/12/2026')).toBe('');
+    expect(M.cleanDate(undefined)).toBe('');
+  });
+
+  it('counts down in whole calendar days', () => {
+    expect(M.daysUntil('2026-12-14', today)).toBe(3);
+    expect(M.departLabel('2026-12-14', today)).toBe('Leaves in 3 days');
+    expect(M.departLabel('2026-12-12', today)).toBe('Leaves tomorrow');
+    expect(M.departLabel('2026-12-11', today)).toBe('Leaves today');
+    expect(M.departLabel('2026-12-01', today)).toBe('On the road');
+    expect(M.departLabel('', today)).toBe('');
+    expect(M.daysUntil('2027-01-01', today)).toBe(21);
+  });
+
+  it('sets and clears the date, and keeps it through import and share links', () => {
+    let trip = M.setDepartDate(M.createTrip({ templateIds: ['weekend'] }), '2026-12-20');
+    expect(trip.departDate).toBe('2026-12-20');
+    expect(M.parseImport(JSON.stringify(M.exportBundle([trip])))[0].departDate).toBe('2026-12-20');
+    expect(unpackTrip(packTrip(trip)).departDate).toBe('2026-12-20');
+    expect(decodeTrip(encodeTrip(trip)).departDate).toBe('2026-12-20');
+    trip = M.setDepartDate(trip, '');
+    expect('departDate' in trip).toBe(false);
+    expect(M.normalizeTrip({ ...trip, departDate: 'soon' }).departDate).toBeUndefined();
+  });
+});
+
+describe('pack it again', () => {
+  it('copies travelers and items with everything unpacked and fresh ids', () => {
+    let trip = M.createTrip({ name: 'Lake', days: 4, templateIds: ['weekend'] });
+    trip = M.addTraveler(trip, 'Kim', 'adult');
+    trip = M.setDepartDate(trip, '2026-12-20');
+    const kim = trip.sections[1];
+    trip = M.toggleItem(trip, kim.id, kim.items[0].id);
+    const copy = M.copyTrip(trip, 'Lake again');
+    expect(copy.name).toBe('Lake again');
+    expect(copy.id).not.toBe(trip.id);
+    expect(copy.days).toBe(4);
+    expect(copy.departDate).toBeUndefined();
+    expect(copy.sections.map((s) => s.name)).toEqual(trip.sections.map((s) => s.name));
+    expect(copy.sections[1].items.map((i) => i.name)).toEqual(trip.sections[1].items.map((i) => i.name));
+    expect(M.tripProgress(copy).done).toBe(0);
+    expect(copy.sections[1].items[0].id).not.toBe(trip.sections[1].items[0].id);
+    expect(M.tripProgress(trip).done).toBe(1); // the original is untouched
+  });
+});

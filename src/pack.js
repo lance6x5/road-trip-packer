@@ -3,7 +3,7 @@
  * Pure functions with no dependencies so they are trivially testable.
  *
  * Packed shape (v1):
- * { v:1, i:id, n:name, d:days, a:autoScale(0|1), h:hidePacked(0|1), t:[templateIds],
+ * { v:1, i:id, n:name, d:days, a:autoScale(0|1), h:hidePacked(0|1), t:[templateIds], l?:leavingDate,
  *   s:[[name, typeCode, [[itemName, categoryIndex, qty, perDay, extra, checked], ...]], ...] }
  * typeCode: 'f' = Family/Car section, otherwise traveler type id.
  */
@@ -19,6 +19,7 @@ export function packTrip(trip) {
     a: trip.autoScale ? 1 : 0,
     h: trip.hidePacked ? 1 : 0,
     t: trip.templates,
+    ...(trip.departDate ? { l: trip.departDate } : {}),
     s: trip.sections.map((s) => [
       s.name,
       s.kind === 'family' ? 'f' : s.type,
@@ -41,6 +42,7 @@ export function unpackTrip(p) {
     autoScale: p.a !== 0,
     hidePacked: p.h === 1,
     templates: p.t,
+    departDate: p.l,
     sections: p.s.map(([name, code, items]) => ({
       kind: code === 'f' ? 'family' : 'traveler',
       type: code === 'f' ? undefined : code,

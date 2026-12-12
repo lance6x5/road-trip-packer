@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-11
+
+### Changed
+- A new look: vintage luggage. Each trip is a leather suitcase with a stitched strap that buckles tighter as you pack, categories are colourful old travel stickers, and every item is a cream luggage tag on a brass eyelet that flips over and gets a "Packed" stamp when you tick it. Dark mode is the open car boot at night, in deep brown leather and brass.
+- New type: Lilita One for headings and stickers, Varela Round for everything else. Both fonts ship with the app, so nothing is fetched from the internet.
+- Item rows are calmer: each tag has one Edit button, and Move up, Move down and Delete live in the tag's edit panel instead of four icons on every row.
+- Trip actions are grouped: Copy share link, Print and Pack it again up front; Save as file, Unpack everything and Delete trip under More. Days now has - and + buttons.
+- Clearer wording throughout, for example "Grow amounts with trip length", "Hide packed tags", "Back up all trips" and "Restore from file".
+- First visit now explains the app in three short steps next to the new-trip form, and creating a trip puts you straight in the "Who is coming?" name field.
+- Phones: tags stack in one column with the Edit button inside the tag, so the list is far shorter to scroll.
+
+### Added
+- Leaving date: set "Leaving on" for a trip and the suitcase and trip list show "Leaves in 3 days", "Leaves tomorrow" or "Leaves today". It travels with share links and backup files; older versions simply ignore it.
+- Pack it again: start a new trip from an old one with the same travelers, items and amounts, everything unpacked.
+- Compartment tags under the suitcase show each traveler's progress and jump straight to their compartment. Each compartment can be folded shut.
+- Undo after deleting an item.
+- Travel stickers for finished lists: a compartment, a whole trip and its card in the trip list get an "All packed" sticker, with a short sticker-slap when the last tag goes in (skipped when reduced motion is on).
+
 ## [1.4.1] - 2026-12-02
 
 ### Security

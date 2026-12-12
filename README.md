@@ -18,13 +18,15 @@ Trunkful is a small, offline-capable web app for building road trip packing chec
 
 - **Templates:** Weekend road trip, Week-long road trip, Beach, Camping, Winter/ski, Theme park, Visiting family. Combine as many as you like; items merge without duplicates (the larger quantity wins).
 - **Travelers:** add adults, kids, toddlers and babies. Each gets their own section with type-appropriate defaults (diapers for babies, car games for kids, and so on), plus a shared **Family / Car** section.
-- **Checklist:** tap to check off; add, edit, delete and reorder items (↑/↓ within a category); quantity per item.
+- **Luggage-tag checklist:** tap a tag to mark it packed; add, edit, delete (with Undo) and reorder items (Move up / Move down within a category, in the tag's edit panel); quantity per item.
 - **Auto-scaling quantities:** items like socks scale with trip length (e.g. socks = days + 1). You can set the per-day rule on any item.
-- **Progress bars** per person and overall, plus a **Hide packed items** toggle.
+- **Progress straps** per person and for the whole trip, compartment tags that jump to each traveler, foldable compartments, a **Hide packed tags** switch, and an "All packed" sticker when a list is done.
+- **Leaving date** with a countdown ("Leaves in 3 days") on the trip and in the trip list.
+- **Pack it again:** start a new trip from an old one with everything unpacked.
 - **Share by URL:** the whole list (travelers, items, checked states) is compressed with lz-string into the link hash. No backend. Very long links get a warning and a JSON export option instead.
 - **Multiple named trips** saved locally in IndexedDB (localStorage fallback).
-- **Export / Import JSON**, **Reset all data** (with confirmation), **printable view**.
-- Installable **PWA** that works offline; light and dark mode; big tap targets; keyboard accessible.
+- **Back up / restore** trips as JSON files, **save one trip as a file**, **Delete all trips** (with confirmation), **printable view**.
+- Installable **PWA** that works offline; light and dark themes (vintage leather luggage by day, the car boot at night); self-hosted fonts; big tap targets; keyboard accessible.
 
 ## Local development
 
@@ -58,8 +60,10 @@ src/
   util.js        escaping, downloads, clipboard, toast
   feedback.js    pre-filled GitHub issue links for the footer Feedback menu
   visits.js      anonymous per-session visit counter (Abacus) shown in the footer
+  icons.js       inline SVG icons and sticker colours
   views/         home and trip HTML renderers
-  styles.css     theme variables, layout, print styles
+  styles.css     theme tokens, the luggage look, layout, print styles
+  fonts/         self-hosted Lilita One and Varela Round (see THIRD-PARTY-NOTICES.md)
 tests/           vitest unit tests
 public/          Trunkful logo and SVG app icons (favicon, 192, 512, maskable)
 ```

@@ -21,8 +21,8 @@ export default defineConfig({
         start_url: '/road-trip-packer/',
         scope: '/road-trip-packer/',
         display: 'standalone',
-        background_color: '#fdf8f4',
-        theme_color: '#1e1b4b',
+        background_color: '#efe4cf',
+        theme_color: '#5e3016',
         icons: [
           { src: 'icon-192.svg', sizes: '192x192', type: 'image/svg+xml', purpose: 'any' },
           { src: 'icon-512.svg', sizes: '512x512', type: 'image/svg+xml', purpose: 'any' },
@@ -31,7 +31,7 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,webmanifest,woff2}'],
         navigateFallback: 'index.html',
         // Never cache or serve the anonymous visit counter from the service worker.
         runtimeCaching: [

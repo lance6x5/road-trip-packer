@@ -35,21 +35,68 @@ const state = {
   trips: [],
   current: null, // trip being viewed
   ephemeral: false, // true when viewing an unsaved shared link
-  editingId: null // item id currently in edit mode
+  editingId: null, // item id currently in edit mode
+  collapsed: new Set(), // compartment ids folded shut (this session only)
+  focusAfterRoute: null // data-fk to focus after the next route change
 };
+
+/** Last progress drawn on each strap, so a re-render can slide from the old value. */
+const lastStrap = new Map();
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------------------------------------------------------------- rendering */
 
 function render(focusKey) {
   const active = focusKey ?? document.activeElement?.dataset?.fk;
   if (state.current) {
-    main.innerHTML = renderTrip(state.current, { ephemeral: state.ephemeral, editingId: state.editingId });
+    main.innerHTML = renderTrip(state.current, { ephemeral: state.ephemeral, editingId: state.editingId, collapsed: state.collapsed });
     document.title = `${state.current.name} · Trunkful`;
   } else {
     main.innerHTML = renderHome(state.trips);
     document.title = 'Trunkful: Road Trip Packing List';
   }
   if (active) main.querySelector(`[data-fk="${CSS.escape(active)}"]`)?.focus();
+  animateStraps();
+}
+
+/** Tighten each strap from where it was last drawn to its new value. */
+function animateStraps() {
+  const scope = state.current?.id || 'home';
+  const moving = [];
+  for (const el of main.querySelectorAll('[data-strap]')) {
+    const key = `${scope}:${el.dataset.strap}`;
+    const to = Number(el.getAttribute('aria-valuenow'));
+    const from = lastStrap.get(key);
+    lastStrap.set(key, to);
+    if (from === undefined || from === to || reducedMotion()) continue;
+    el.style.setProperty('--p', from);
+    moving.push([el, to]);
+  }
+  if (!moving.length) return;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    for (const [el, to] of moving) {
+      el.classList.add('is-moving');
+      el.style.setProperty('--p', to);
+    }
+  }));
+}
+
+/** Flip the tag that was just toggled, and celebrate when the last tag goes in. */
+function afterToggle(itemId, before) {
+  const tag = main.querySelector(`.tag[data-item-id="${CSS.escape(itemId)}"]`);
+  if (tag && !reducedMotion()) tag.classList.add('just-flipped');
+  const after = M.tripProgress(state.current);
+  if (after.total && after.done === after.total && before.done < before.total) {
+    if (!reducedMotion()) main.querySelector('.suitcase')?.classList.add('just-packed');
+    toast('All packed. Have a great trip!');
+    return;
+  }
+  const sec = state.current.sections.find((s) => s.items.some((i) => i.id === itemId));
+  const p = sec && M.progress(sec.items);
+  if (p && p.total && p.done === p.total && tag?.classList.contains('is-packed')) {
+    if (!reducedMotion()) main.querySelector(`#sec-${CSS.escape(sec.id)}`)?.classList.add('just-packed');
+    toast(`${sec.name}: compartment packed.`);
+  }
 }
 
 /* ------------------------------------------------------------------ routing */
@@ -83,7 +130,11 @@ async function route() {
     state.ephemeral = false;
   }
   render();
-  main.focus({ preventScroll: true });
+  const fk = state.focusAfterRoute;
+  state.focusAfterRoute = null;
+  const target = fk && main.querySelector(`[data-fk="${CSS.escape(fk)}"]`);
+  if (target) target.focus({ preventScroll: true });
+  else main.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
 
@@ -108,10 +159,13 @@ async function createFromForm(form) {
     days: fd.get('days'),
     templateIds: fd.getAll('tpl')
   });
+  const date = M.cleanDate(fd.get('departDate'));
+  if (date) trip.departDate = date;
   state.trips.push(trip);
   await saveTrip(trip);
+  state.focusAfterRoute = 'trav-name';
   window.location.hash = `#/trip/${trip.id}`;
-  toast('Trip created. Add your travelers next.');
+  toast('Trip ready. Add your travelers next.');
 }
 
 async function saveShared() {
@@ -143,9 +197,9 @@ async function share() {
   const len = url.length;
   let warning = '';
   if (len > VERY_LONG_URL) {
-    warning = `<p class="warn"><strong>This link is very long (${len.toLocaleString()} characters).</strong> Many apps will cut it off. Exporting the trip as a JSON file is more reliable.</p>`;
+    warning = `<p class="warn"><strong>This link is very long (${len.toLocaleString()} characters).</strong> Many apps will cut it off. Saving the trip as a file (JSON) and sending that is more reliable.</p>`;
   } else if (len > LONG_URL_WARN) {
-    warning = `<p class="warn">This link is fairly long (${len.toLocaleString()} characters). Some messaging apps may truncate it; if it doesn't open, use JSON export instead.</p>`;
+    warning = `<p class="warn">This link is fairly long (${len.toLocaleString()} characters). Some messaging apps may truncate it; if it doesn't open, save the trip as a file instead.</p>`;
   }
   const choice = await openDialog({
     title: copied ? 'Share link copied' : 'Share link',
@@ -153,7 +207,7 @@ async function share() {
       <label>Share link <input class="share-url" readonly value="${esc(url)}" /></label>
       ${warning}`,
     actions: [
-      { label: 'Export JSON instead', value: 'export' },
+      { label: 'Save as file instead', value: 'export' },
       { label: 'Done', value: 'done', cls: 'primary' }
     ]
   });
@@ -205,7 +259,38 @@ main.addEventListener('click', async (e) => {
     }
     case 'delete-item': {
       const name = t.sections.find((s) => s.id === section)?.items.find((i) => i.id === item)?.name;
-      return commit(M.deleteItem(t, section, item), `add-${section}`).then(() => toast(`Deleted “${name}”.`));
+      state.editingId = null;
+      return commit(M.deleteItem(t, section, item), `add-${section}`).then(() =>
+        toast(`Deleted “${name}”.`, {
+          action: 'Undo',
+          onAction: () => state.current?.id === t.id && commit({ ...t, updatedAt: Date.now() }, `chk-${item}`)
+        })
+      );
+    }
+    case 'collapse': {
+      if (state.collapsed.has(section)) state.collapsed.delete(section);
+      else state.collapsed.add(section);
+      return render(`col-${section}`);
+    }
+    case 'jump': {
+      if (state.collapsed.delete(section)) render();
+      const head = main.querySelector(`#h-${CSS.escape(section)}`);
+      head?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+      head?.focus({ preventScroll: true });
+      return;
+    }
+    case 'show-packed':
+      return commit({ ...t, hidePacked: false, updatedAt: Date.now() }, 'hide');
+    case 'days-step':
+      return commit({ ...t, days: M.clampDays(t.days + Number(el.dataset.dir)), updatedAt: Date.now() }, el.dataset.fk);
+    case 'copy-trip': {
+      const copy = M.copyTrip(t, `${t.name} (again)`);
+      state.trips.push(copy);
+      await saveTrip(copy);
+      state.focusAfterRoute = 'trip-name';
+      window.location.hash = `#/trip/${copy.id}`;
+      toast('New trip started from this one. Everything is unpacked.');
+      return;
     }
     case 'remove-section': {
       const sec = t.sections.find((s) => s.id === section);
@@ -221,7 +306,7 @@ main.addEventListener('click', async (e) => {
     case 'export-trip':
       return exportTrip();
     case 'uncheck-all':
-      if (await confirmDialog('Uncheck everything?', 'Mark every item in this trip as not packed?', 'Uncheck all', false)) {
+      if (await confirmDialog('Unpack everything?', 'Mark every tag in this trip as not packed? Your items and amounts stay.', 'Unpack everything', false)) {
         return commit({ ...t, sections: t.sections.map((s) => ({ ...s, items: s.items.map((i) => ({ ...i, checked: false })) })) });
       }
       return;
@@ -238,7 +323,7 @@ main.addEventListener('click', async (e) => {
     case 'export-all':
       return downloadJson(`road-trip-packer-backup-${new Date().toISOString().slice(0, 10)}.json`, M.exportBundle(state.trips));
     case 'reset-all':
-      if (await confirmDialog('Reset all data?', `This permanently deletes all ${state.trips.length} saved trips from this browser. Consider exporting a backup first.`, 'Delete everything')) {
+      if (await confirmDialog('Delete all trips?', `This permanently deletes all ${state.trips.length} saved trips from this browser. Back them up to a file first if you might want them again.`, 'Delete all trips')) {
         await clearAll();
         state.trips = [];
         state.current = null;
@@ -255,8 +340,12 @@ main.addEventListener('change', (e) => {
   const action = el.dataset?.action;
   const t = state.current;
   switch (action) {
-    case 'toggle':
-      return commit(M.toggleItem(t, el.dataset.section, el.dataset.item), el.dataset.fk);
+    case 'toggle': {
+      const before = M.tripProgress(t);
+      return commit(M.toggleItem(t, el.dataset.section, el.dataset.item), el.dataset.fk).then(() => afterToggle(el.dataset.item, before));
+    }
+    case 'depart':
+      return commit(M.setDepartDate(t, el.value), 'depart');
     case 'rename':
       // No re-render: avoids swallowing a click that caused this blur.
       document.title = `${el.value.trim() || t.name} · Trunkful`;
@@ -285,10 +374,10 @@ main.addEventListener('submit', (e) => {
     case 'new-trip':
       return createFromForm(form);
     case 'add-traveler':
-      return commit(M.addTraveler(t, fd.get('name'), fd.get('type')), 'trav-name').then(() => toast(`Added ${String(fd.get('name')).trim()}.`));
+      return commit(M.addTraveler(t, fd.get('name'), fd.get('type')), 'trav-name').then(() => toast(`Added ${String(fd.get('name')).trim()} with their own compartment.`));
     case 'add-template': {
       const label = form.querySelector('select').selectedOptions[0]?.textContent;
-      return commit(M.applyTemplates(t, [fd.get('tpl')])).then(() => toast(`Merged “${label}” items.`));
+      return commit(M.applyTemplates(t, [fd.get('tpl')])).then(() => toast(`Added the “${label}” items.`));
     }
     case 'add-item':
       return commit(M.addItem(t, form.dataset.section, { name: fd.get('name'), category: fd.get('category'), qty: fd.get('qty') }), `add-${form.dataset.section}`);
@@ -309,8 +398,19 @@ main.addEventListener('submit', (e) => {
   }
 });
 
+// Close the trip's More menu when clicking elsewhere or pressing Escape.
+document.addEventListener('click', (e) => {
+  for (const d of main.querySelectorAll('details.more[open]')) if (!d.contains(e.target)) d.open = false;
+});
+
 // Escape cancels inline item editing.
 main.addEventListener('keydown', (e) => {
+  const more = e.key === 'Escape' && e.target.closest?.('details.more[open]');
+  if (more) {
+    more.open = false;
+    more.querySelector('summary')?.focus();
+    return;
+  }
   if (e.key === 'Escape' && state.editingId && e.target.closest('.edit-form')) {
     const id = state.editingId;
     state.editingId = null;
